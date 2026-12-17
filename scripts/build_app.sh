@@ -18,6 +18,9 @@ rm -rf "$APP_BUNDLE"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
 
 cp "$BIN_PATH" "$CONTENTS/MacOS/$APP_NAME"
+if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
+    cp "$ROOT_DIR/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
+fi
 
 cat > "$CONTENTS/Info.plist" << 'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -28,6 +31,8 @@ cat > "$CONTENTS/Info.plist" << 'PLIST'
     <string>zh_CN</string>
     <key>CFBundleExecutable</key>
     <string>IPASigner</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.garenge.IPASigner</string>
     <key>CFBundleInfoDictionaryVersion</key>

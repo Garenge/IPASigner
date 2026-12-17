@@ -16,6 +16,10 @@ final class SignerViewModel: ObservableObject {
     @Published var p12Password: String = ""
 
     @Published var customBundleID: String = ""
+    @Published var customOutputDirectory: URL?
+    @Published var customOutputFileName: String = ""
+    @Published var pendingOverwriteURL: URL?
+    @Published var showOverwriteAlert: Bool = false
     @Published var lastSignedIPAURL: URL?
 
     @Published var devices: [ConnectedDevice] = []
@@ -28,6 +32,7 @@ final class SignerViewModel: ObservableObject {
 
     private let lastProfileKey = "IPASigner.lastProfilePath"
     private let lastP12Key = "IPASigner.lastP12Path"
+    private let lastOutputDirKey = "IPASigner.lastOutputDirPath"
 
     init() {
         Task {
@@ -180,7 +185,79 @@ final class SignerViewModel: ObservableObject {
         }
     }
 
+    var resolvedOutputDirectory: URL? {
+        customOutputDirectory ?? ipaInfo?.fileURL.deletingLastPathComponent()
+    }
+
+    var outputDirectoryDisplay: String {
+        if let dir = customOutputDirectory {
+            return dir.path
+        }
+        if let ipaDir = ipaInfo?.fileURL.deletingLastPathComponent() {
+            return "\(ipaDir.path)（默认同目录）"
+        }
+        return "默认与原 IPA 同目录"
+    }
+
+    var outputFileNamePlaceholder: String {
+        if let ipa = ipaInfo {
+            return "留空自动生成: \(IPASignerService.defaultOutputFileName(for: ipa.fileURL))"
+        }
+        return "留空自动生成: <原名>_resigned_yyyyMMdd_HHmmss.ipa"
+    }
+
+    func pickOutputDirectory() {
+        let panel = NSOpenPanel()
+        panel.title = "选择输出目录"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            customOutputDirectory = url
+            UserDefaults.standard.set(url.path, forKey: lastOutputDirKey)
+            appendLog(.info, "已设置输出目录: \(url.path)")
+        }
+    }
+
+    func resetOutputDirectory() {
+        customOutputDirectory = nil
+        UserDefaults.standard.removeObject(forKey: lastOutputDirKey)
+    }
+
+    func fillTimestampFileName() {
+        guard let ipa = ipaInfo else { return }
+        customOutputFileName = IPASignerService.defaultOutputFileName(for: ipa.fileURL)
+    }
+
     func startSigning() async {
+        guard let ipa = ipaInfo, let outputDir = resolvedOutputDirectory else { return }
+        let fileName = IPASignerService.normalizedIPAFileName(customOutputFileName, for: ipa.fileURL)
+        let outputURL = outputDir.appendingPathComponent(fileName)
+
+        if FileManager.default.fileExists(atPath: outputURL.path) {
+            pendingOverwriteURL = outputURL
+            showOverwriteAlert = true
+            return
+        }
+
+        await performSigning(outputURL: outputURL)
+    }
+
+    func confirmOverwriteAndSign() async {
+        guard let outputURL = pendingOverwriteURL else { return }
+        pendingOverwriteURL = nil
+        showOverwriteAlert = false
+        await performSigning(outputURL: outputURL)
+    }
+
+    func cancelOverwrite() {
+        pendingOverwriteURL = nil
+        showOverwriteAlert = false
+        appendLog(.warning, "已取消覆盖输出文件")
+    }
+
+    private func performSigning(outputURL: URL) async {
         guard let ipa = ipaInfo, let profile = profileInfo else { return }
 
         let certInput: SigningCertificateInput
@@ -193,9 +270,6 @@ final class SignerViewModel: ObservableObject {
             certInput = .p12(url: p12URL, password: p12Password)
         }
 
-        let defaultOutName = ipa.fileURL.deletingPathExtension().lastPathComponent + "_resigned.ipa"
-        let outputURL = ipa.fileURL.deletingLastPathComponent().appendingPathComponent(defaultOutName)
-
         let request = SigningRequest(
             ipaURL: ipa.fileURL,
             profile: profile,
@@ -206,7 +280,7 @@ final class SignerViewModel: ObservableObject {
 
         isSigning = true
         lastSignedIPAURL = nil
-        appendLog(.info, "开始重签 \(ipa.fileURL.lastPathComponent)...")
+        appendLog(.info, "开始重签 \(ipa.fileURL.lastPathComponent) -> \(outputURL.lastPathComponent)...")
 
         do {
             let signedURL = try await IPASignerService.sign(request: request) { [weak self] level, message in
@@ -261,6 +335,12 @@ final class SignerViewModel: ObservableObject {
         if let p12Path = UserDefaults.standard.string(forKey: lastP12Key),
            FileManager.default.fileExists(atPath: p12Path) {
             p12URL = URL(fileURLWithPath: p12Path)
+        }
+        if let outDirPath = UserDefaults.standard.string(forKey: lastOutputDirKey) {
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: outDirPath, isDirectory: &isDir), isDir.boolValue {
+                customOutputDirectory = URL(fileURLWithPath: outDirPath)
+            }
         }
     }
 

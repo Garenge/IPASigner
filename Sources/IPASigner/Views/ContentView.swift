@@ -21,6 +21,7 @@ struct ContentView: View {
                     profileCard
                     certificateSection
                     optionsSection
+                    outputSection
                     actionBar
                 }
                 .padding(.horizontal, 18)
@@ -52,6 +53,16 @@ struct ContentView: View {
                 }
             }
             return true
+        }
+        .alert("输出文件已存在", isPresented: $vm.showOverwriteAlert) {
+            Button("取消", role: .cancel) {
+                vm.cancelOverwrite()
+            }
+            Button("覆盖", role: .destructive) {
+                Task { await vm.confirmOverwriteAndSign() }
+            }
+        } message: {
+            Text("目标路径已存在同名文件：\n\(vm.pendingOverwriteURL?.path ?? "")\n\n是否覆盖该文件？")
         }
     }
 
@@ -154,25 +165,43 @@ struct ContentView: View {
             }
 
             if vm.certMode == .keychain {
-                HStack(spacing: 10) {
-                    Picker("证书", selection: $vm.selectedIdentitySHA1) {
-                        if vm.keychainIdentities.isEmpty {
-                            Text("未找到有效签名证书").tag("")
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        Picker("证书", selection: $vm.selectedIdentitySHA1) {
+                            if vm.keychainIdentities.isEmpty {
+                                Text("未找到有效签名证书").tag("")
+                            }
+                            ForEach(vm.keychainIdentities) { cert in
+                                Text(cert.displayLabel).tag(cert.sha1)
+                            }
                         }
-                        ForEach(vm.keychainIdentities) { cert in
-                            Text("\(cert.name) (\(cert.sha1.prefix(8)))").tag(cert.sha1)
+                        .labelsHidden()
+
+                        if let matched = vm.certificateMatchesProfile {
+                            Label(
+                                matched ? "与描述文件匹配" : "与描述文件不匹配",
+                                systemImage: matched ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                            )
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(matched ? .green : .red)
+                            .fixedSize()
                         }
                     }
-                    .labelsHidden()
 
-                    if let matched = vm.certificateMatchesProfile {
-                        Label(
-                            matched ? "与描述文件匹配" : "与描述文件不匹配",
-                            systemImage: matched ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-                        )
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(matched ? .green : .red)
-                        .fixedSize()
+                    if let cert = vm.selectedIdentity {
+                        HStack(spacing: 8) {
+                            Text(cert.isPersonal ? "类型: 个人" : "类型: 团队 (\(cert.organization))")
+                            if !cert.teamID.isEmpty {
+                                Text("·")
+                                Text("Team ID: \(cert.teamID)")
+                            }
+                            if let exp = cert.expirationDate {
+                                Text("·")
+                                Text("到期: \(Self.dateFormatter.string(from: exp))")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
                 }
             } else {
@@ -226,6 +255,53 @@ struct ContentView: View {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.secondary.opacity(0.22))
+        )
+    }
+
+    private var outputSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("输出文件设置", systemImage: "folder.badge.gearshape")
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                if vm.customOutputDirectory != nil {
+                    Button("恢复默认目录") {
+                        vm.resetOutputDirectory()
+                    }
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                }
+                Button("选择目录") {
+                    vm.pickOutputDirectory()
+                }
+                .controlSize(.small)
+            }
+
+            Text(vm.outputDirectoryDisplay)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            HStack(spacing: 8) {
+                TextField(vm.outputFileNamePlaceholder, text: $vm.customOutputFileName)
+                    .textFieldStyle(.roundedBorder)
+
+                Button("填入时间戳") {
+                    vm.fillTimestampFileName()
+                }
+                .controlSize(.small)
+                .disabled(vm.ipaInfo == nil)
             }
         }
         .padding(12)

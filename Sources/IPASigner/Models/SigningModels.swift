@@ -10,12 +10,40 @@ public enum CertificateSourceMode: String, CaseIterable, Identifiable, Sendable 
 public struct CertificateIdentity: Identifiable, Hashable, Sendable {
     public let sha1: String
     public let name: String
+    public let organization: String
+    public let teamID: String
+    public let certType: String
+    public let isPersonal: Bool
+    public let expirationDate: Date?
 
     public var id: String { sha1 }
 
-    public init(sha1: String, name: String) {
+    public init(
+        sha1: String,
+        name: String,
+        organization: String = "",
+        teamID: String = "",
+        certType: String = "",
+        isPersonal: Bool = true,
+        expirationDate: Date? = nil
+    ) {
         self.sha1 = sha1
         self.name = name
+        self.organization = organization
+        self.teamID = teamID
+        self.certType = certType
+        self.isPersonal = isPersonal
+        self.expirationDate = expirationDate
+    }
+
+    public var displayLabel: String {
+        if organization.isEmpty {
+            return isPersonal ? "\(name) (个人)" : name
+        }
+        if isPersonal {
+            return "\(name) (\(organization) · 个人)"
+        }
+        return "\(name) (\(organization))"
     }
 }
 

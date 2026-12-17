@@ -21,6 +21,30 @@ public enum IPASignerError: LocalizedError {
 }
 
 public enum IPASignerService {
+    private static let outputTimestampFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        df.dateFormat = "yyyyMMdd_HHmmss"
+        return df
+    }()
+
+    public static func defaultOutputFileName(for ipaURL: URL, date: Date = Date()) -> String {
+        let base = ipaURL.deletingPathExtension().lastPathComponent
+        let stamp = outputTimestampFormatter.string(from: date)
+        return "\(base)_resigned_\(stamp).ipa"
+    }
+
+    public static func normalizedIPAFileName(_ raw: String, for ipaURL: URL, date: Date = Date()) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return defaultOutputFileName(for: ipaURL, date: date)
+        }
+        if trimmed.lowercased().hasSuffix(".ipa") {
+            return trimmed
+        }
+        return "\(trimmed).ipa"
+    }
+
     /// Expands wildcard `application-identifier` and `keychain-access-groups` for a concrete Bundle ID.
     public static func expandEntitlements(
         profileEntitlements: [String: Any],
