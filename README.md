@@ -33,6 +33,24 @@ open Package.swift
 swift test
 ```
 
+## 签名打包与发布 Release
+
+### 1. 本地签名打包（Universal Binary + DMG/ZIP）
+```zsh
+# 仅使用 Developer ID Application 签名打包
+./scripts/package.sh --version 1.0.0
+
+# 签名 + Apple 公证（推荐，需提前通过 xcrun notarytool store-credentials 配置 profile）
+./scripts/package.sh --version 1.0.0 --notary-profile "notary-profile"
+```
+
+产物将输出至 `build-signed/`（包含 `.dmg`、`.zip` 与 `SHA256SUMS.txt`）。
+
+### 2. 发布到 GitHub Release
+```zsh
+./scripts/publish-release.sh --version 1.0.0
+```
+
 ## 系统要求
 
 - macOS 13.0+
