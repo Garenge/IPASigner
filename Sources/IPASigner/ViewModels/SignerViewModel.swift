@@ -18,6 +18,11 @@ final class SignerViewModel: ObservableObject {
     @Published var customBundleID: String = ""
     @Published var customOutputDirectory: URL?
     @Published var customOutputFileName: String = ""
+    @Published var autoRevealInFinder: Bool = true {
+        didSet {
+            UserDefaults.standard.set(autoRevealInFinder, forKey: autoRevealKey)
+        }
+    }
     @Published var pendingOverwriteURL: URL?
     @Published var showOverwriteAlert: Bool = false
     @Published var lastSignedIPAURL: URL?
@@ -33,8 +38,12 @@ final class SignerViewModel: ObservableObject {
     private let lastProfileKey = "IPASigner.lastProfilePath"
     private let lastP12Key = "IPASigner.lastP12Path"
     private let lastOutputDirKey = "IPASigner.lastOutputDirPath"
+    private let autoRevealKey = "IPASigner.autoRevealInFinder"
 
     init() {
+        if UserDefaults.standard.object(forKey: autoRevealKey) != nil {
+            autoRevealInFinder = UserDefaults.standard.bool(forKey: autoRevealKey)
+        }
         Task {
             await refreshIdentities()
             await refreshDevices()
@@ -289,6 +298,9 @@ final class SignerViewModel: ObservableObject {
                 }
             }
             lastSignedIPAURL = signedURL
+            if autoRevealInFinder {
+                revealSignedIPA()
+            }
             await refreshDevices()
         } catch {
             appendLog(.error, "重签失败: \(error.localizedDescription)")

@@ -5,7 +5,7 @@ struct DropZoneCard: View {
     let title: String
     let subtitle: String
     let iconName: String
-    let accentColor: Color
+    let isLoaded: Bool
     let badgeText: String?
     let badgeColor: Color
     let actionTitle: String
@@ -17,51 +17,52 @@ struct DropZoneCard: View {
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(accentColor.opacity(0.14))
-                    .frame(width: 40, height: 40)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isLoaded ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.06))
+                    .frame(width: 34, height: 34)
                 Image(systemName: iconName)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(accentColor)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(isLoaded ? Color.accentColor : Color.secondary)
             }
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(title)
-                        .font(.headline)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(isLoaded ? .primary : .secondary)
                         .lineLimit(1)
                     if let badgeText {
                         Text(badgeText)
-                            .font(.caption2.weight(.semibold))
+                            .font(.system(size: 10.5, weight: .medium))
                             .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(badgeColor.opacity(0.16), in: Capsule())
+                            .padding(.vertical, 1.5)
+                            .background(badgeColor.opacity(0.14), in: Capsule())
                             .foregroundStyle(badgeColor)
                     }
                 }
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
 
             Spacer(minLength: 8)
 
             Button(actionTitle, action: onTap)
-                .controlSize(.regular)
+                .controlSize(.small)
         }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isTargeted ? accentColor.opacity(0.08) : Color(nsColor: .controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(
-                    isTargeted ? accentColor : Color.secondary.opacity(0.22),
-                    style: StrokeStyle(lineWidth: isTargeted ? 2 : 1, dash: isTargeted ? [5] : [])
-                )
-        )
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(isTargeted ? Color.accentColor.opacity(0.08) : Color.clear)
+        .overlay {
+            if isTargeted {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [4]))
+                    .padding(2)
+            }
+        }
+        .contentShape(Rectangle())
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             guard let provider = providers.first else { return false }
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
